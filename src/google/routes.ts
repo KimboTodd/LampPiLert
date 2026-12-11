@@ -15,6 +15,7 @@ export interface GoogleRoutesOptions {
 
 interface CachedRoute {
   location: string;
+  start: number;
   minutes: Promise<number | null>;
 }
 
@@ -41,8 +42,9 @@ export class GoogleRoutesTravelTime implements TravelTimeSource {
     const location = event.location;
     if (location === null) return Promise.resolve(null);
 
+    const start = event.start.getTime();
     const cached = this.cache.get(event.id);
-    if (cached?.location === location) return cached.minutes;
+    if (cached?.location === location && cached.start === start) return cached.minutes;
 
     const minutes = this.computeMinutes(location, departAt).catch((error: unknown) => {
       // Forget failures so the next check tries again; only real drive times are kept.
@@ -55,7 +57,7 @@ export class GoogleRoutesTravelTime implements TravelTimeSource {
       return null;
     });
     this.cache.delete(event.id);
-    this.cache.set(event.id, { location, minutes });
+    this.cache.set(event.id, { location, start, minutes });
     if (this.cache.size > MAX_CACHED_EVENTS) {
       const oldest = this.cache.keys().next().value;
       if (oldest !== undefined) this.cache.delete(oldest);
