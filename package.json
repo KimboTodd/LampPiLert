@@ -1,0 +1,30 @@
+{
+  "name": "lamppilert",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A lamp that shows when to wrap up and leave for the next calendar event",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "googleapis": "191.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
