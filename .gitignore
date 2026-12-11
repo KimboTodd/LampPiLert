@@ -45,3 +45,21 @@ $RECYCLE.BIN/
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# =========================
+# Secrets
+# =========================
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+client_secret*.json
+token*.json
+service-account*.json
