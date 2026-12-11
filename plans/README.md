@@ -1,0 +1,7 @@
+# Plans
+
+LampPiLert is being rewritten: a lamp at home that shows when to start wrapping up and leave for the next calendar event.
+
+| File | Contents |
+|---|---|
+| [requirements.md](requirements.md) | What the lamp must do and the decisions made so far |
