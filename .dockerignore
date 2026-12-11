@@ -1,0 +1,12 @@
+# Keep secrets and local build output out of the build context.
+.env
+.env.*
+*.env
+secrets/
+node_modules/
+dist/
+coverage/
+.git/
+.github/
+docs/
+plans/
