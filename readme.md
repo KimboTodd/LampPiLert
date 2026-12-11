@@ -16,6 +16,24 @@ npm run build   # compiles src/ to dist/
 
 Configuration comes from environment variables; see [.env.example](.env.example). Never commit real values.
 
+## Google refresh token
+
+The service reads the calendar with a long-lived refresh token. Get it once, on a computer with a browser (not the NAS):
+
+1. In the Google Cloud project, create an OAuth client of type **Desktop app** (its loopback redirect accepts any local port) and enable the Calendar API.
+2. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in a local `.env` (git-ignored); nothing else is needed.
+3. Run:
+
+   ```sh
+   npm run build
+   node --env-file=.env dist/cli/google-auth.js
+   ```
+
+4. Open the printed URL, sign in and allow read-only calendar access.
+5. Copy the printed token into the NAS env file as `GOOGLE_REFRESH_TOKEN`. The CLI writes nothing to disk; never commit the token.
+
+If it says Google returned no refresh token, remove the app at <https://myaccount.google.com/permissions> and run it again.
+
 ## Layout
 
 | Path                                                  | Contents                                                                                                                     |
