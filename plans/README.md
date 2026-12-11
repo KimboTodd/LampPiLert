@@ -6,3 +6,4 @@ LampPiLert is being rewritten: a lamp at home that shows when to start wrapping 
 |---|---|
 | [requirements.md](requirements.md) | What the lamp must do and the decisions made so far |
 | [research.md](research.md) | Integration options considered and why Govee's cloud API was chosen |
+| [architecture.md](architecture.md) | Service design, auth, cost and stack |

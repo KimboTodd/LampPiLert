@@ -1,0 +1,47 @@
+# Architecture
+
+```mermaid
+flowchart LR
+  subgraph NAS["Home NAS (Docker)"]
+    L[Check every 5 min<br/>+ exact timers] --> C[Calendar client]
+    L --> T[Travel client]
+    L --> P[Planner<br/>pure function]
+    P --> X[Executor<br/>sends only on change]
+    X --> D[LampDriver interface]
+  end
+  C -->|events.list primary,<br/>eventTypes=default| GC[(Google Calendar API)]
+  T -->|computeRoutes<br/>TRAFFIC_AWARE| GR[(Google Routes API)]
+  D -->|GoveeCloudDriver| GV[(Govee Cloud API)] --> LAMP[Govee H6022]
+```
+
+One small, always-on service. No database and no inbound ports. Every 5 minutes it refreshes the calendar and re-plans; it then sets in-process timers for the exact times of the next green/red/warm-white changes, so the lamp is on time even though it only checks every 5 minutes.
+
+| Component | Responsibility |
+|---|---|
+| **Config** | Env vars: home address, time zone, quiet hours, Govee API key + device ID/SKU, Google OAuth client + refresh token, Google Maps API key. |
+| **Calendar client** | On each 5-min check: next ~4 h of the primary calendar (`singleEvents=true`, `orderBy=startTime`, `eventTypes=default`). Drops all-day events, declined events and cancelled events. |
+| **Travel client** | Drive time from home to the event's `location`, traffic-aware, `departureTime` = estimated leave time. Cached per event; refreshed ~60 min before and ~10 min before green. If routing fails, fall back to the no-location rule (green at start − 5). |
+| **Planner** (pure, unit-tested) | Inputs: events, drive times, now, quiet hours. Output: the desired lamp state right now: `none`, `green`, `red` or `warmWhite`. Applies the timing rules, earliest-event priority and quiet hours. |
+| **Executor** | Fires on the scheduled timers (and on each 5-min check as a safety net). Compares desired vs last-sent state; only sends a command when it changes (turn on if needed, then set color). `none` never sends anything. Retries on Govee 429/5xx. |
+| **LampDriver interface** | `turnOn`, `setRgb`, `setColorTemp`, `getState`. v1: `GoveeCloudDriver`. Later: `MatterDriver`, `GoveeBleDriver` (desk lamp) without touching the planner. |
+| **State** | In memory only. On restart the planner recomputes from the calendar, so nothing is lost. |
+
+**Timeline per event** (`warmWhite` is a one-shot at event start; after it's sent the state returns to `none`):
+
+| Phase | Located event | No location |
+|---|---|---|
+| Green | start − drive − 2 − 7 | start − 5 |
+| Red | start − drive − 2 − 2 | — |
+| Warm white (once) | start | start |
+
+**Earliest-event priority:** while event A's alert runs, later events are ignored. At A's start, if event B's alert window is already open, skip warm white and go straight to B's current phase; otherwise send warm white.
+
+**Auth and secrets**
+- Google: an OAuth client in **Personal mode** (single account; avoids the 7-day refresh-token expiry that "Testing" apps get). Scope `calendar.readonly`. A one-time CLI gets the refresh token.
+- Google Maps: an API key restricted to the Routes API.
+- Govee: API key from the Govee Home app.
+- All stored as env vars on the NAS; never committed.
+
+**Cost:** Govee API free; Routes "Pro" SKU free up to 5,000 requests/month (expected use ~100–300/month); Calendar API free.
+
+**Stack:** TypeScript on Node 24 (matches price-watch-mcp and kimblog), `googleapis` client, Vitest, packaged as a `node:24-alpine` Docker image run with `docker compose` (`restart: unless-stopped`).
