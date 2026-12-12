@@ -1,11 +1,15 @@
 import { request } from 'node:http';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigError } from '../config.js';
-import { CALENDAR_READONLY_SCOPE } from '../google/oauth.js';
+import { CALENDAR_EVENTS_READONLY_SCOPE } from '../google/oauth.js';
 import { type AuthCodeClient, obtainRefreshToken, readClientCredentials } from './refresh-token.js';
 
 function fakeClient(refreshToken: string | null = 'refresh-123') {
   const client = {
+    generateCodeVerifierAsync: vi.fn<AuthCodeClient['generateCodeVerifierAsync']>(async () => ({
+      codeVerifier: 'verifier-xyz',
+      codeChallenge: 'challenge-xyz',
+    })),
     generateAuthUrl: vi.fn<AuthCodeClient['generateAuthUrl']>(
       (options) => `https://accounts.example/auth?state=${options.state}`,
     ),
@@ -31,14 +35,17 @@ async function start(client: ReturnType<typeof fakeClient>, timeoutMs?: number) 
 }
 
 describe('obtainRefreshToken', () => {
-  it('asks for offline calendar.readonly access with a loopback redirect', async () => {
+  it('asks for offline read-only access to events with a loopback redirect', async () => {
     const client = fakeClient();
     const { result, options, redirect } = await start(client);
     expect(options).toMatchObject({
       access_type: 'offline',
       prompt: 'consent',
-      scope: [CALENDAR_READONLY_SCOPE],
+      scope: [CALENDAR_EVENTS_READONLY_SCOPE],
     });
+    expect(CALENDAR_EVENTS_READONLY_SCOPE).toBe(
+      'https://www.googleapis.com/auth/calendar.events.readonly',
+    );
     expect(options.redirect_uri).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     await redirect({ state: options.state, code: 'abc' });
     await result;
@@ -54,7 +61,29 @@ describe('obtainRefreshToken', () => {
     expect(client.getToken).toHaveBeenCalledWith({
       code: 'auth-code',
       redirect_uri: options.redirect_uri,
+      codeVerifier: 'verifier-xyz',
     });
+  });
+
+  it('sends a S256 PKCE challenge and proves it with the matching verifier', async () => {
+    const client = fakeClient();
+    const { result, options, redirect } = await start(client);
+    expect(options).toMatchObject({
+      code_challenge: 'challenge-xyz',
+      code_challenge_method: 'S256',
+    });
+    await redirect({ state: options.state, code: 'abc' });
+    await result;
+    expect(client.getToken).toHaveBeenCalledWith(
+      expect.objectContaining({ codeVerifier: 'verifier-xyz' }),
+    );
+  });
+
+  it('refuses to start without a PKCE challenge', async () => {
+    const client = fakeClient();
+    client.generateCodeVerifierAsync.mockResolvedValueOnce({ codeVerifier: 'verifier-xyz' });
+    await expect(obtainRefreshToken({ client, print: () => {} })).rejects.toThrow('PKCE');
+    expect(client.generateAuthUrl).not.toHaveBeenCalled();
   });
 
   it('ignores requests with the wrong state and keeps waiting', async () => {
