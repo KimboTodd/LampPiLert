@@ -1,7 +1,9 @@
 import { Auth } from 'googleapis';
 import type { Config } from '../config.js';
 
-export const CALENDAR_READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+/** Read-only access to events: enough for `events.list`, without calendar settings or ACLs. */
+export const CALENDAR_EVENTS_READONLY_SCOPE =
+  'https://www.googleapis.com/auth/calendar.events.readonly';
 
 export interface OAuthClientCredentials {
   clientId: string;
