@@ -34,6 +34,10 @@ The service reads the calendar with a long-lived refresh token. Get it once, on 
 
 If it says Google returned no refresh token, remove the app at <https://myaccount.google.com/permissions> and run it again.
 
+## Running on the NAS
+
+The service runs as a Docker Compose stack. [docs/nas-setup.md](docs/nas-setup.md) covers QNAP Container Station and SSH, and where each value in `.env` comes from.
+
 ## Layout
 
 | Path                                                  | Contents                                                                                                                     |

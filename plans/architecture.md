@@ -20,13 +20,13 @@ One small, always-on service. No database and no inbound ports. Every 5 minutes 
 |---|---|
 | **Config** | Env vars: home address, time zone, quiet hours, Govee API key + device ID/SKU, Google OAuth client + refresh token, Google Maps API key. |
 | **Calendar client** | On each 5-min check: next ~4 h of the primary calendar (`singleEvents=true`, `orderBy=startTime`, `eventTypes=default`). Drops all-day events, declined events and cancelled events. |
-| **Travel client** | Drive time from home to the event's `location`, traffic-aware, `departureTime` = estimated leave time. Cached per event; refreshed ~60 min before and ~10 min before green. If routing fails, fall back to the no-location rule (green at start − 5). |
+| **Travel client** | Drive time from home to the event's `location`, traffic-aware, `departureTime` = estimated leave time. Cached per event; refreshed ~60 min before and ~10 min before green. If routing fails, fall back to the no-location rule (green at start − 5) and try again on the next 5-min check; only successful answers are cached. |
 | **Planner** (pure, unit-tested) | Inputs: events, drive times, now, quiet hours. Output: the desired lamp state right now: `none`, `green`, `red` or `warmWhite`. Applies the timing rules, earliest-event priority and quiet hours. |
-| **Executor** | Fires on the scheduled timers (and on each 5-min check as a safety net). Compares desired vs last-sent state; only sends a command when it changes (turn on if needed, then set color). `none` never sends anything. Retries on Govee 429/5xx. |
+| **Executor** | Fires on the scheduled timers (and on each 5-min check as a safety net). Compares desired vs last-sent state; only sends a command when it changes (turn on if needed, then set color). `none` never sends anything, except that an alert whose event is deleted, declined or moved later ends with warm white. A restart mid-event leaves the lamp alone. Retries on Govee 429/5xx. |
 | **LampDriver interface** | `turnOn`, `setRgb`, `setColorTemp`, `getState`. v1: `GoveeCloudDriver`. Later: `MatterDriver`, `GoveeBleDriver` (desk lamp) without touching the planner. |
 | **State** | In memory only. On restart the planner recomputes from the calendar, so nothing is lost. |
 
-**Timeline per event** (`warmWhite` is a one-shot at event start; after it's sent the state returns to `none`):
+**Timeline per event** (`warmWhite` is sent once at event start; the planner holds it for 10 minutes so a late timer or check still sends it, then returns to `none`):
 
 | Phase | Located event | No location |
 |---|---|---|
@@ -37,11 +37,11 @@ One small, always-on service. No database and no inbound ports. Every 5 minutes 
 **Earliest-event priority:** while event A's alert runs, later events are ignored. At A's start, if event B's alert window is already open, skip warm white and go straight to B's current phase; otherwise send warm white.
 
 **Auth and secrets**
-- Google: an OAuth client in **Personal mode** (single account; avoids the 7-day refresh-token expiry that "Testing" apps get). Scope `calendar.readonly`. A one-time CLI gets the refresh token.
-- Google Maps: an API key restricted to the Routes API.
+- Google: an OAuth client in **Personal mode** (single account; avoids the 7-day refresh-token expiry that "Testing" apps get). Scope `calendar.events.readonly`, the narrowest that still lists events. The client type is **Desktop app**, because the one-time refresh-token CLI uses Google's loopback redirect with PKCE; it runs on a computer with a browser, not the NAS, and prints the token instead of saving it.
+- Google Maps: an API key restricted to the Routes API, with a daily quota and a billing budget alert.
 - Govee: API key from the Govee Home app.
-- All stored as env vars on the NAS; never committed.
+- All stored as env vars on the NAS; never committed. Logs carry error messages only, never error objects.
 
 **Cost:** Govee API free; Routes "Pro" SKU free up to 5,000 requests/month (expected use ~100–300/month); Calendar API free.
 
-**Stack:** TypeScript on Node 24 (matches price-watch-mcp and kimblog), `googleapis` client, Vitest, packaged as a `node:24-alpine` Docker image run with `docker compose` (`restart: unless-stopped`).
+**Stack:** TypeScript 7 on Node 24 with npm (matches price-watch-mcp and kimblog), `googleapis` client, Vitest, type-aware oxlint and oxfmt, packaged as a `node:24-alpine` Docker image run with `docker compose` (`restart: unless-stopped`).
