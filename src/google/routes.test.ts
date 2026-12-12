@@ -129,6 +129,13 @@ describe('GoogleRoutesTravelTime', () => {
     expect(requestBody(1)).toMatchObject({ destination: { address: '10 New Pl' } });
   });
 
+  it('looks up again when the event moves to a different time', async () => {
+    const { travel, fetch } = setup(() => json({ routes: [{ duration: '600s' }] }));
+    await travel.driveMinutes(event, now);
+    await travel.driveMinutes({ ...event, start: new Date('2026-12-11T23:00:00Z') }, now);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ['an HTTP error', () => json({ error: { message: 'API key not valid' } }, 403)],
     ['no route', () => json({})],
