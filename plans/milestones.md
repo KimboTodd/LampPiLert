@@ -16,6 +16,7 @@ Needed before it can run at home: the H6022 lamp, a Govee API key, a Google Clou
 - [x] One-time CLI for the Google OAuth refresh token ([#4](https://github.com/KimboTodd/LampPiLert/pull/4)). It needs a Desktop-app OAuth client and runs on a computer with a browser, not the NAS.
 - [x] `Dockerfile` and `docker-compose.yml` (`restart: unless-stopped`, secrets from an env file), plus NAS setup notes for QNAP Container Station and SSH in [docs/nas-setup.md](../docs/nas-setup.md) ([#6](https://github.com/KimboTodd/LampPiLert/pull/6)).
 - [ ] `src/main.ts` wires the config and the real clients into the service.
+- [ ] Setup and build hardening: NAS and `.env` guidance, Maps key quota, narrower OAuth scope with PKCE, pinned image and actions, read-only CI token.
 - [ ] Hardware checks once the H6022 is on the network: whether it reports RGB and colour temperature at the same time, and whether setting a colour turns it on. The executor always turns the lamp on first, so neither blocks the stage.
 
 **Done when:** on the NAS, the lamp goes green, red, then warm white for a real event with a location; green then warm white for one without; and is never touched on a day with no events.

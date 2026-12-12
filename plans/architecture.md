@@ -37,10 +37,10 @@ One small, always-on service. No database and no inbound ports. Every 5 minutes 
 **Earliest-event priority:** while event A's alert runs, later events are ignored. At A's start, if event B's alert window is already open, skip warm white and go straight to B's current phase; otherwise send warm white.
 
 **Auth and secrets**
-- Google: an OAuth client in **Personal mode** (single account; avoids the 7-day refresh-token expiry that "Testing" apps get). Scope `calendar.readonly`. The client type is **Desktop app**, because the one-time refresh-token CLI uses Google's loopback redirect; it runs on a computer with a browser, not the NAS, and prints the token instead of saving it.
-- Google Maps: an API key restricted to the Routes API.
+- Google: an OAuth client in **Personal mode** (single account; avoids the 7-day refresh-token expiry that "Testing" apps get). Scope `calendar.events.readonly`, the narrowest that still lists events. The client type is **Desktop app**, because the one-time refresh-token CLI uses Google's loopback redirect with PKCE; it runs on a computer with a browser, not the NAS, and prints the token instead of saving it.
+- Google Maps: an API key restricted to the Routes API, with a daily quota and a billing budget alert.
 - Govee: API key from the Govee Home app.
-- All stored as env vars on the NAS; never committed.
+- All stored as env vars on the NAS; never committed. Logs carry error messages only, never error objects.
 
 **Cost:** Govee API free; Routes "Pro" SKU free up to 5,000 requests/month (expected use ~100–300/month); Calendar API free.
 
