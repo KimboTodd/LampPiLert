@@ -29,7 +29,7 @@ The service reads the calendar with a long-lived refresh token. Get it once, on 
    node --env-file=.env dist/cli/google-auth.js
    ```
 
-4. Open the printed URL, sign in and allow read-only calendar access.
+4. Open the printed URL, sign in and allow read-only access to calendar events.
 5. Copy the printed token into the NAS env file as `GOOGLE_REFRESH_TOKEN`. The CLI writes nothing to disk; never commit the token.
 
 If it says Google returned no refresh token, remove the app at <https://myaccount.google.com/permissions> and run it again.

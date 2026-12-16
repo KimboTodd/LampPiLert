@@ -1,20 +1,25 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
+import { Auth } from 'googleapis';
 import { ConfigError } from '../config.js';
-import { CALENDAR_READONLY_SCOPE, type OAuthClientCredentials } from '../google/oauth.js';
+import { CALENDAR_EVENTS_READONLY_SCOPE, type OAuthClientCredentials } from '../google/oauth.js';
 
 /** The part of google-auth-library's OAuth2Client the auth-code flow uses. */
 export interface AuthCodeClient {
+  generateCodeVerifierAsync(): Promise<{ codeVerifier: string; codeChallenge?: string }>;
   generateAuthUrl(options: {
     access_type: 'offline';
     prompt: 'consent';
     scope: string[];
     state: string;
     redirect_uri: string;
+    code_challenge: string;
+    code_challenge_method: Auth.CodeChallengeMethod;
   }): string;
   getToken(options: {
     code: string;
     redirect_uri: string;
+    codeVerifier: string;
   }): Promise<{ tokens: { refresh_token?: string | null } }>;
 }
 
@@ -38,6 +43,7 @@ export function readClientCredentials(env: NodeJS.ProcessEnv): OAuthClientCreden
 /**
  * Runs Google's installed-app flow with a loopback redirect: prints the consent URL, waits for
  * the browser to come back to a one-off local server, and exchanges the code for a refresh token.
+ * PKCE (S256) binds the code to this run, as Google recommends for desktop apps.
  */
 export async function obtainRefreshToken({
   client,
@@ -45,6 +51,8 @@ export async function obtainRefreshToken({
   timeoutMs = 5 * 60_000,
 }: RefreshTokenFlowOptions): Promise<string> {
   const state = randomBytes(16).toString('hex');
+  const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync();
+  if (!codeChallenge) throw new Error('No PKCE code challenge was generated');
   const server = createServer();
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
@@ -58,14 +66,16 @@ export async function obtainRefreshToken({
     const authUrl = client.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',
-      scope: [CALENDAR_READONLY_SCOPE],
+      scope: [CALENDAR_EVENTS_READONLY_SCOPE],
       state,
       redirect_uri: redirectUri,
+      code_challenge: codeChallenge,
+      code_challenge_method: Auth.CodeChallengeMethod.S256,
     });
     print(`Open this URL in a browser on this computer and allow access:\n\n${authUrl}\n`);
 
     const code = await waitForCode(server, state, timeoutMs);
-    const { tokens } = await client.getToken({ code, redirect_uri: redirectUri });
+    const { tokens } = await client.getToken({ code, redirect_uri: redirectUri, codeVerifier });
     if (!tokens.refresh_token) {
       throw new Error(
         'Google did not return a refresh token. Remove the app at https://myaccount.google.com/permissions and run this again.',

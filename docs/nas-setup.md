@@ -4,11 +4,22 @@ LampPiLert runs as one Docker container on the NAS. It only makes outbound HTTPS
 
 Menu names and locations below are from QTS 5 with Container Station 3. Older or newer QTS / Container Station versions may name or place things differently; where a step depends on the version, it says so.
 
+## Before you start: keep the NAS on the home network
+
+LampPiLert needs no inbound access, and neither does anything in this guide. Recommended NAS settings:
+
+- **SSH and the QTS admin UI reachable from the home network only**, with no router port forwarding to the NAS.
+- **No automatic port forwarding:** in the myQNAPcloud app, turn off **Auto Router Configuration** (UPnP port forwarding), and turn off UPnP on the router. The myQNAPcloud menu names depend on the QTS version.
+- **SSH off when not in use:** turn it off again after setup (step 1 says where) and back on for updates.
+- QTS and Container Station kept up to date.
+
 ## 1. Prepare the NAS
 
 1. Install **Container Station** from the App Center and open it once so it finishes setting up Docker.
 2. For the command-line steps, enable SSH: **Control Panel → Network & File Services → Telnet / SSH → Allow SSH connection** (the exact location depends on the QTS version). By default only administrators can log in over SSH.
-3. Pick a shared folder for the app, for example `/share/Container/lamppilert` (use any share you like; the rest of this guide calls it `$APP_DIR`).
+3. Pick a shared folder for the app, for example `/share/Container/lamppilert` (the rest of this guide calls it `$APP_DIR`). `$APP_DIR` will hold `.env`, so:
+   - use a share that only administrators can access, not one shared with other users over SMB/AFP/NFS;
+   - exclude it from cloud sync and backup jobs (Hybrid Backup Sync, Qsync or any third-party sync), or encrypt those backups.
 
 ## 2. Get the code onto the NAS
 
@@ -33,7 +44,7 @@ chmod 600 .env
 vi .env
 ```
 
-(Or copy `.env.example` to `.env` in File Station and edit it from your computer. Keep the name exactly `.env`.)
+(Or copy `.env.example` to `.env` in File Station and edit it from your computer. Keep the name exactly `.env`, and run `chmod 600 .env` over SSH afterwards so only its owner can read it.)
 
 | Variable                                   | Where it comes from                                                                                                                                                                                                                                  |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,9 +52,18 @@ vi .env
 | `TZ`                                       | Your IANA time zone, e.g. `America/Chicago`.                                                                                                                                                                                                         |
 | `GOVEE_API_KEY`                            | Govee Home app → **Profile → Settings (gear) → Apply for API Key**. Govee emails the key. **Generating a new key immediately disables every older key on the account**, so only do this once and update `.env` right away if you ever regenerate it. |
 | `GOVEE_DEVICE_ID`, `GOVEE_SKU`             | From Govee's device list; see below.                                                                                                                                                                                                                 |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client in your Google Cloud project (**APIs & Services → Credentials**), set up as described in [plans/architecture.md](../plans/architecture.md) (Personal mode, `calendar.readonly`).                                                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client in your Google Cloud project (**APIs & Services → Credentials**), set up as described in [plans/architecture.md](../plans/architecture.md). The CLI asks only for `calendar.events.readonly`.                                       |
 | `GOOGLE_REFRESH_TOKEN`                     | Run the repo's one-time Google OAuth CLI with the client ID and secret above, on any computer with a browser, and paste the refresh token it prints.                                                                                                 |
-| `GOOGLE_MAPS_API_KEY`                      | Same Google Cloud project: **APIs & Services → Credentials → Create credentials → API key**, then restrict it to the **Routes API**.                                                                                                                 |
+| `GOOGLE_MAPS_API_KEY`                      | Same Google Cloud project: **APIs & Services → Credentials → Create credentials → API key**, then restrict it to the **Routes API** and limit its usage (below).                                                                                     |
+
+### Limiting Maps API usage
+
+The API restriction sets which API the key can call; a quota and a budget keep its usage in line with what LampPiLert needs. In the same Google Cloud project:
+
+- **Set a daily quota for the Routes API** (**APIs & Services → Routes API → Quotas**; the exact page and quota names change over time). LampPiLert makes a handful of route requests a day, so around 100 requests per day leaves plenty of headroom. Requests over the quota are refused.
+- **Add a billing budget with alerts** (**Billing → Budgets & alerts**), for example a small monthly amount with alerts at 50%, 90% and 100%. Budgets only send alerts; the quota is what caps usage.
+
+If an alert fires unexpectedly, replace the key.
 
 ### Finding the Govee device ID and SKU
 
