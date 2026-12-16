@@ -5,7 +5,7 @@ Each stage is something usable at home on its own, not a part of something bigge
 ## Skateboard: the lamp tells you when to leave
 The smallest thing that does the job: the lamp changes for real events, and stays out of the way otherwise. Covers R1–R7, R9, R10, R12.
 
-Needed before it can run at home: the H6022 lamp, a Govee API key, a Google Cloud project (OAuth client in Personal mode, Calendar API, Routes API key), the home address, and the NAS. The code and tests can be written against fakes before these arrive.
+Needed before it can run at home: the H6022 lamp, a Govee API key, a Google Cloud project (OAuth client set to "In production", Calendar API, Routes API key), the home address, and the NAS. The code and tests can be written against fakes before these arrive.
 
 - [x] TypeScript 7 / Node 24 project with Vitest, type-aware oxlint and oxfmt ([#3](https://github.com/KimboTodd/LampPiLert/pull/3)). Changed from the plan's "lint script": the newest fast toolchain, so TS 7 isn't held back by a lagging linter.
 - [x] Planner: pure function from (upcoming events, drive times, now) to `none | green | red | warmWhite` and the next change time. Tests use a fake clock and cover the 23-minute worked example and a no-location event ([#5](https://github.com/KimboTodd/LampPiLert/pull/5)). It already takes every upcoming event so Scooter doesn't change its signature. Warm white is held for 10 minutes after start so a late timer or check still sends it once; then the event counts as done.
@@ -15,8 +15,8 @@ Needed before it can run at home: the H6022 lamp, a Govee API key, a Google Clou
 - [x] Service: checks the calendar every 5 min and sets a timer for the next change, so the lamp is on time. Sends a command only when the state changes; never when nothing is upcoming ([#5](https://github.com/KimboTodd/LampPiLert/pull/5)). Added: if an event is deleted, declined or moved later while the lamp is green or red, it goes warm white so the alert visibly ends. A restart mid-event leaves the lamp alone.
 - [x] One-time CLI for the Google OAuth refresh token ([#4](https://github.com/KimboTodd/LampPiLert/pull/4)). It needs a Desktop-app OAuth client and runs on a computer with a browser, not the NAS.
 - [x] `Dockerfile` and `docker-compose.yml` (`restart: unless-stopped`, secrets from an env file), plus NAS setup notes for QNAP Container Station and SSH in [docs/nas-setup.md](../docs/nas-setup.md) ([#6](https://github.com/KimboTodd/LampPiLert/pull/6)).
-- [ ] `src/main.ts` wires the config and the real clients into the service.
-- [ ] Setup and build hardening: NAS and `.env` guidance, Maps key quota, narrower OAuth scope with PKCE, pinned image and actions, read-only CI token.
+- [x] `src/main.ts` wires the config and the real clients into the service ([#8](https://github.com/KimboTodd/LampPiLert/pull/8)). A missing setting stops startup with the full list of missing variables. Added: a rescheduled event gets a fresh drive-time lookup for its new time ([#9](https://github.com/KimboTodd/LampPiLert/pull/9)).
+- [x] Setup and build hardening: NAS and `.env` guidance, Maps key quota ([#11](https://github.com/KimboTodd/LampPiLert/pull/11)); narrower OAuth scope with PKCE ([#12](https://github.com/KimboTodd/LampPiLert/pull/12)); pinned image and actions, Dependabot, read-only CI token ([#10](https://github.com/KimboTodd/LampPiLert/pull/10)).
 - [ ] Hardware checks once the H6022 is on the network: whether it reports RGB and colour temperature at the same time, and whether setting a colour turns it on. The executor always turns the lamp on first, so neither blocks the stage.
 
 **Done when:** on the NAS, the lamp goes green, red, then warm white for a real event with a location; green then warm white for one without; and is never touched on a day with no events.
